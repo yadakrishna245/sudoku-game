@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Sudoku Game</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            text-align: center;
+            background: #f4f6f8;
+            margin: 0;
+            padding: 20px;
+        }
+
+        h2 {
+            margin-top: 20px;
+            color: #333;
+        }
+
+        table {
+            margin: 20px auto;
+            border-collapse: collapse;
+        }
+
+        td {
+            border: 1px solid #999;
+        }
+
+        input {
+            width: 40px;
+            height: 40px;
+            text-align: center;
+            font-size: 18px;
+            border: none;
+            background: white;
+            outline: none;
+        }
+
+        input:focus {
+            background: #e8f4fd;
+        }
+
+        input.prefilled {
+            background: #e9ecef;
+            color: #333;
+            font-weight: bold;
+        }
+
+        input.correct {
+            background: #d4edda;
+        }
+
+        input.incorrect {
+            background: #f8d7da;
+        }
+
+        /* Bold borders for 3x3 boxes */
+        td:nth-child(3n) {
+            border-right: 3px solid #333;
+        }
+
+        tr:nth-child(3n) td {
+            border-bottom: 3px solid #333;
+        }
+
+        td:first-child {
+            border-left: 3px solid #333;
+        }
+
+        tr:first-child td {
+            border-top: 3px solid #333;
+        }
+
+        .buttons {
+            margin-top: 15px;
+        }
+
+        button {
+            padding: 10px 20px;
+            margin: 10px;
+            font-size: 16px;
+            cursor: pointer;
+            border-radius: 5px;
+            border: none;
+            transition: opacity 0.2s;
+        }
+
+        button:hover {
+            opacity: 0.85;
+        }
+
+        .check {
+            background-color: #28a745;
+            color: white;
+        }
+
+        .reset {
+            background-color: #dc3545;
+            color: white;
+        }
+
+        .new-game {
+            background-color: #007bff;
+            color: white;
+        }
+
+        #message {
+            margin-top: 15px;
+            font-size: 18px;
+            font-weight: bold;
+            min-height: 25px;
+        }
+
+        #message.success {
+            color: #28a745;
+        }
+
+        #message.error {
+            color: #dc3545;
+        }
+
+        #message.info {
+            color: #007bff;
+        }
+    </style>
+</head>
+
+<body>
+
+<h2>Sudoku Game</h2>
+
+<table id="sudoku"></table>
+
+<div class="buttons">
+    <button class="check" onclick="checkSudoku()">Check</button>
+    <button class="reset" onclick="resetBoard()">Reset</button>
+    <button class="new-game" onclick="newGame()">New Game</button>
+</div>
+
+<div id="message"></div>
+
+<script>
+    // Complete solution for the puzzle
+    const solution = [
+        [5, 3, 4, 6, 7, 8, 9, 1, 2],
+        [6, 7, 2, 1, 9, 5, 3, 4, 8],
+        [1, 9, 8, 3, 4, 2, 5, 6, 7],
+        [8, 5, 9, 7, 6, 1, 4, 2, 3],
+        [4, 2, 6, 8, 5, 3, 7, 9, 1],
+        [7, 1, 3, 9, 2, 4, 8, 5, 6],
+        [9, 6, 1, 5, 3, 7, 2, 8, 4],
+        [2, 8, 7, 4, 1, 9, 6, 3, 5],
+        [3, 4, 5, 2, 8, 6, 1, 7, 9]
+    ];
+
+    // Puzzle templates (0 = empty cell for player to fill)
+    const puzzles = [
+        [
+            [5, 3, 0, 0, 7, 0, 0, 0, 0],
+            [6, 0, 0, 1, 9, 5, 0, 0, 0],
+            [0, 9, 8, 0, 0, 0, 0, 6, 0],
+            [8, 0, 0, 0, 6, 0, 0, 0, 3],
+            [4, 0, 0, 8, 0, 3, 0, 0, 1],
+            [7, 0, 0, 0, 2, 0, 0, 0, 6],
+            [0, 6, 0, 0, 0, 0, 2, 8, 0],
+            [0, 0, 0, 4, 1, 9, 0, 0, 5],
+            [0, 0, 0, 0, 8, 0, 0, 7, 9]
+        ],
+        [
+            [0, 0, 4, 6, 0, 8, 9, 0, 2],
+            [6, 7, 0, 0, 9, 0, 0, 4, 0],
+            [1, 0, 0, 0, 4, 2, 0, 0, 7],
+            [0, 5, 9, 0, 0, 1, 4, 0, 0],
+            [4, 0, 6, 0, 5, 0, 7, 0, 1],
+            [0, 0, 3, 9, 0, 0, 8, 5, 0],
+            [9, 0, 0, 5, 3, 0, 0, 0, 4],
+            [0, 8, 0, 0, 1, 0, 0, 3, 5],
+            [3, 0, 5, 2, 0, 6, 1, 0, 0]
+        ],
+        [
+            [5, 0, 0, 0, 7, 0, 0, 1, 0],
+            [0, 7, 2, 1, 0, 0, 3, 0, 8],
+            [1, 0, 0, 3, 0, 2, 0, 6, 0],
+            [8, 0, 9, 0, 6, 0, 0, 2, 0],
+            [0, 2, 0, 8, 0, 3, 0, 9, 0],
+            [0, 1, 0, 0, 2, 0, 8, 0, 6],
+            [0, 6, 0, 5, 0, 7, 0, 0, 4],
+            [2, 0, 7, 0, 0, 9, 6, 0, 0],
+            [0, 4, 0, 0, 8, 0, 0, 0, 9]
+        ]
+    ];
+
+    let currentPuzzle = [];
+    const table = document.getElementById("sudoku");
+    const messageEl = document.getElementById("message");
+
+    function initBoard(puzzle) {
+        currentPuzzle = puzzle;
+        table.innerHTML = "";
+
+        for (let i = 0; i < 9; i++) {
+            let row = table.insertRow();
+            for (let j = 0; j < 9; j++) {
+                let cell = row.insertCell();
+                let input = document.createElement("input");
+
+                input.setAttribute("data-row", i);
+                input.setAttribute("data-col", j);
+
+                if (puzzle[i][j] !== 0) {
+                    // Pre-filled cell
+                    input.value = puzzle[i][j];
+                    input.classList.add("prefilled");
+                    input.setAttribute("readonly", "true");
+                } else {
+                    // Empty cell for player
+                    input.setAttribute("maxlength", "1");
+                    input.addEventListener("input", handleInput);
+                    input.addEventListener("keydown", handleKeydown);
+                }
+
+                cell.appendChild(input);
+            }
+        }
+        clearMessage();
+    }
+
+    // Input validation: only allow digits 1-9
+    function handleInput(e) {
+        let value = e.target.value;
+
+        // Remove any non-digit characters
+        value = value.replace(/[^1-9]/g, "");
+
+        // Only keep the last character (in case paste puts multiple)
+        if (value.length > 1) {
+            value = value.slice(-1);
+        }
+
+        e.target.value = value;
+
+        // Clear styling when user types
+        e.target.classList.remove("correct", "incorrect");
+        clearMessage();
+    }
+
+    // Prevent invalid keys
+    function handleKeydown(e) {
+        // Allow: backspace, delete, tab, arrow keys
+        const allowedKeys = ["Backspace", "Delete", "Tab", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"];
+        if (allowedKeys.includes(e.key)) return;
+
+        // Allow digits 1-9 only
+        if (e.key >= "1" && e.key <= "9") return;
+
+        // Block everything else (0, letters, symbols)
+        e.preventDefault();
+    }
+
+    function checkSudoku() {
+        const inputs = document.querySelectorAll("input");
+        let allFilled = true;
+        let allCorrect = true;
+        let errorCount = 0;
+
+        inputs.forEach(input => {
+            const row = parseInt(input.getAttribute("data-row"));
+            const col = parseInt(input.getAttribute("data-col"));
+            const value = parseInt(input.value);
+
+            if (input.classList.contains("prefilled")) return;
+
+            if (!value || isNaN(value)) {
+                allFilled = false;
+                input.classList.remove("correct", "incorrect");
+                return;
+            }
+
+            if (value === solution[row][col]) {
+                input.classList.add("correct");
+                input.classList.remove("incorrect");
+            } else {
+                input.classList.add("incorrect");
+                input.classList.remove("correct");
+                allCorrect = false;
+                errorCount++;
+            }
+        });
+
+        // Also validate using Sudoku rules (rows, columns, boxes)
+        const ruleErrors = validateRules();
+
+        if (!allFilled) {
+            showMessage("Fill in all empty cells first!", "info");
+        } else if (allCorrect && ruleErrors.length === 0) {
+            showMessage("Congratulations! You solved the puzzle!", "success");
+        } else {
+            showMessage(`${errorCount} cell(s) are incorrect. Keep trying!`, "error");
+        }
+    }
+
+    // Validate Sudoku rules: rows, columns, and 3x3 boxes
+    function validateRules() {
+        const errors = [];
+        const grid = getGridValues();
+
+        // Check rows
+        for (let i = 0; i < 9; i++) {
+            const row = grid[i].filter(v => v !== 0);
+            const dupes = row.filter((v, idx) => row.indexOf(v) !== idx);
+            if (dupes.length > 0) {
+                errors.push(`Row ${i + 1} has duplicate: ${dupes.join(", ")}`);
+            }
+        }
+
+        // Check columns
+        for (let j = 0; j < 9; j++) {
+            const col = [];
+            for (let i = 0; i < 9; i++) {
+                if (grid[i][j] !== 0) col.push(grid[i][j]);
+            }
+            const dupes = col.filter((v, idx) => col.indexOf(v) !== idx);
+            if (dupes.length > 0) {
+                errors.push(`Column ${j + 1} has duplicate: ${dupes.join(", ")}`);
+            }
+        }
+
+        // Check 3x3 boxes
+        for (let boxRow = 0; boxRow < 3; boxRow++) {
+            for (let boxCol = 0; boxCol < 3; boxCol++) {
+                const box = [];
+                for (let i = boxRow * 3; i < boxRow * 3 + 3; i++) {
+                    for (let j = boxCol * 3; j < boxCol * 3 + 3; j++) {
+                        if (grid[i][j] !== 0) box.push(grid[i][j]);
+                    }
+                }
+                const dupes = box.filter((v, idx) => box.indexOf(v) !== idx);
+                if (dupes.length > 0) {
+                    errors.push(`Box (${boxRow + 1},${boxCol + 1}) has duplicate: ${dupes.join(", ")}`);
+                }
+            }
+        }
+
+        return errors;
+    }
+
+    function getGridValues() {
+        const grid = [];
+        const rows = table.querySelectorAll("tr");
+        rows.forEach(row => {
+            const rowValues = [];
+            row.querySelectorAll("input").forEach(input => {
+                const val = parseInt(input.value);
+                rowValues.push(isNaN(val) ? 0 : val);
+            });
+            grid.push(rowValues);
+        });
+        return grid;
+    }
+
+    function resetBoard() {
+        const inputs = document.querySelectorAll("input");
+        inputs.forEach(input => {
+            if (!input.classList.contains("prefilled")) {
+                input.value = "";
+                input.classList.remove("correct", "incorrect");
+            }
+        });
+        clearMessage();
+    }
+
+    function newGame() {
+        const randomIndex = Math.floor(Math.random() * puzzles.length);
+        initBoard(puzzles[randomIndex]);
+    }
+
+    function showMessage(text, type) {
+        messageEl.textContent = text;
+        messageEl.className = type;
+    }
+
+    function clearMessage() {
+        messageEl.textContent = "";
+        messageEl.className = "";
+    }
+
+    // Start the game with the first puzzle
+    initBoard(puzzles[0]);
+</script>
+
+</body>
+</html>
